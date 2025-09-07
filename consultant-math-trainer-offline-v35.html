@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Consultant & Executive Math Trainer (Offline v29)</title>
+<style>
+  :root {
+    --bg:#ffffff;
+    --card:#ffffff;
+    --fg:#111111;
+    --muted:#6b7280;
+    --border:#e5e7eb;
+    --good:#16a34a;
+    --bad:#dc2626;
+    --warn:#f59e0b;
+    --chip:#ffffff;
+    --black:#000000;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: var(--fg); }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; display: grid; gap: 14px; }
+  h1 { font-size: 28px; margin: 0; font-weight: 800; letter-spacing:.2px; color: var(--black); text-align:center; }
+  h2 { font-size: 18px; margin: 0 0 6px 0; font-weight: 700; color: var(--black); }
+  .card { position:relative; border:1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--card); overflow:hidden; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .col { display:flex; flex-direction:column; gap:8px; }
+  .section { padding-top:8px; border-top:1px solid var(--border); }
+  .section:first-child { border-top: none; padding-top: 0; }
+  .chip { border:1px solid var(--border); border-radius: 10px; padding: 8px 10px; cursor:pointer; user-select:none; background:var(--chip); font-weight:700; font-size:14px; }
+  .chip.active { outline: 2px solid #000; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .btn { padding: 14px 22px; border-radius: 12px; border:1px solid var(--black); background:#fff; cursor:pointer; color:var(--black); font-weight: 800; font-size: 16px; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btnbar { display: flex; gap:12px; justify-content:center; align-items:center; width:100%; }
+  .input { padding: 14px 16px; border:2px solid #111; border-radius: 12px; font-size: 32px; width:100%; text-align:center; outline:none; color:var(--black); background: #fff; transition: background-color 120ms ease, box-shadow 120ms ease, border-color 120ms ease; }
+  .input:focus { box-shadow: 0 0 0 4px rgba(0,0,0,0.06); }
+  .flash-good { background:#ecfdf5 !important; border-color:#16a34a !important; box-shadow: 0 0 0 4px rgba(22,163,74,0.15) !important; }
+  .flash-bad  { background:#fef2f2 !important; border-color:#dc2626 !important; box-shadow: 0 0 0 4px rgba(220,38,38,0.15) !important; }
+  .big-op { font-size: 52px; font-weight: 800; letter-spacing: .5px; }
+  .big-num { font-size: 52px; font-weight: 800; }
+  table { width:100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px; border-bottom:1px solid var(--border); text-align: left; }
+  thead tr { background: #fafafa; }
+  .pill { border:1px solid var(--border); border-radius: 999px; padding: 6px 10px; background: #fff; }
+  .pill.good { color: var(--good); border-color: var(--good); }
+  .pill.bad { color: var(--bad); border-color: var(--bad); }
+  .grid { display: grid; gap: 12px; }
+
+  /* Settings grid (reordered as requested) */
+  .settingsGrid { display:grid; gap:12px; }
+  @media (min-width: 800px) {
+    .settingsGrid { grid-template-columns: 1fr 1fr; grid-template-areas:
+      "ops diff"
+      "timer err";
+    }
+  }
+  @media (max-width: 799px) {
+    .settingsGrid { grid-template-columns: 1fr; grid-template-areas:
+      "ops"
+      "diff"
+      "timer"
+      "err";
+    }
+  }
+  .area-ops { grid-area: ops; }
+  .area-timer { grid-area: timer; }
+  .area-diff { grid-area: diff; }
+  .area-err { grid-area: err; }
+
+  /* Inline inputs */
+  .inlineInput { font-size: 16px; padding: 6px 8px; border:1px solid #000; border-radius:8px; background:#fff; }
+  .inlineInput:focus { outline:none; box-shadow: 0 0 0 3px rgba(0,0,0,0.08); }
+  input[type="checkbox"]{ width:22px; height:22px; accent-color:#000; }
+
+  /* Timer takeover in same card */
+  .timerOverlay {
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    opacity:0; pointer-events:none;
+    transition: opacity 180ms ease;
+  }
+  .timerOverlay.show { opacity:1; pointer-events:auto; }
+  #bigTime { font-weight: 900; font-size: 56px; letter-spacing: 1px; color:#000; text-shadow: 0 1px 0 rgba(255,255,255,0.6); }
+  #timeSub { color:#374151; font-size: 12px; margin-top:2px; }
+
+  /* Background progress bar inside settings card */
+  .progressBG {
+    position:absolute; left:0; top:0; bottom:0;
+    width:0%;
+    transition: width 300ms linear, background-color 150ms ease;
+    z-index:0;
+  }
+  .settingsContent { position:relative; z-index:1; transition: opacity 200ms ease, filter 200ms ease; }
+  .settingsContent.dim { opacity:.08; filter: blur(0.4px); pointer-events:none; }
+
+  /* Settings disable overlay (still dims if playing without timer) */
+  .disabledGroup { opacity:.45; filter: grayscale(0.2); pointer-events:none; }
+
+  /* Delta strip chips (boxed) */
+  #deltaStrip { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .delta { display:inline-flex; align-items:center; gap:6px; border:2px solid #000; border-radius:999px; padding:4px 10px; font-weight:800; background:#fff; }
+  .delta .k { opacity:.7; }
+  .delta.up { border-color: var(--good); color: var(--good); }
+  .delta.down { border-color: var(--bad); color: var(--bad); }
+  .delta.neutral { border-color: #000; color:#000; }
+  .delta .arrow { font-size:12px; }
+
+
+  .flashChip .lab { font-weight:900; letter-spacing:.2px; }
+  .flashChip .val { font-weight:800; }
+
+
+/* --- FORCE PILL STYLING FOR YOU/ANS FLASHES --- */
+#flashRow { display:flex; gap:12px !important; align-items:center; justify-content:center; }
+#flashRow .flashChip {
+  display:inline-flex !important;
+  align-items:center; justify-content:center;
+  gap:8px;
+  padding:6px 14px !important;
+  border:2px solid #000 !important;
+  border-radius:9999px !important;
+  background:#fff !important;
+  color:#000 !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.08) !important;
+}
+#flashRow .flashChip.good { border-color: var(--good) !important; background:#f0fdf4 !important; }
+#flashRow .flashChip.bad  { border-color: var(--bad)  !important; background:#fef2f2 !important; }
+#flashRow .flashChip .lab { font-weight:800 !important; }
+#flashRow .flashChip .val { font-weight:500 !important; }
+
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>Consultant & Executive Math Trainer</h1>
+
+    <div class="card" id="settingsCard">
+      <div class="progressBG" id="progressBG"></div>
+
+      <div class="settingsContent" id="settingsContent">
+        <h2>Settings</h2>
+        <div id="settingsFields" class="settingsGrid">
+          <div class="section area-ops">
+            <div class="muted">Operations</div>
+            <div id="opsRow" class="row"></div>
+          </div>
+
+          <div class="section area-diff">
+            <div class="muted">Difficulty</div>
+            <div id="diffRow" class="row"></div>
+          </div>
+
+          <div class="section area-timer">
+            <div class="muted">Timer</div>
+            <div class="row" style="align-items:center">
+              <input id="useTimer" type="checkbox" checked/>
+              <label for="useTimer" style="font-weight:700; user-select:none">Use countdown</label>
+            </div>
+            <div class="row" style="align-items:center">
+              <div>Time limit:</div>
+              <input id="timerSecs" class="inlineInput" type="number" min="10" step="10" value="180" style="width:110px"/>
+              <div>seconds</div>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <span class="muted">Quick:</span>
+              <span class="chip" data-timer="60">60s</span>
+              <span class="chip" data-timer="120">120s</span>
+              <span class="chip active" data-timer="180">180s</span>
+            </div>
+          </div>
+
+          <div class="section area-err">
+            <div class="muted">Error Threshold (relative %)</div>
+            <div class="row" style="align-items:center">
+              <div>Allow up to</div>
+              <input id="errorNum" class="inlineInput" type="number" min="0" max="30" value="5" style="width:90px"/>
+              <div>% error</div>
+            </div>
+            <div class="row" style="margin-top:8px">
+              <span class="muted">Quick:</span>
+              <span class="chip" data-err="5">5%</span>
+              <span class="chip" data-err="10">10%</span>
+              <span class="chip" data-err="15">15%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timer overlay in the same card -->
+      <div class="timerOverlay" id="timerOverlay" aria-hidden="true">
+        <div id="bigTime">0:00</div>
+        <div id="timeSub">Time left</div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card">
+      <h2>Controls</h2>
+      <div class="btnbar">
+        <button id="playBtn" class="btn">Play <span class="muted">(Space)</span></button>
+        <button id="stopBtn" class="btn" disabled>Stop <span class="muted">(Esc)</span></button>
+        <button id="resetBtn" class="btn">Reset All <span class="muted">(R)</span></button>
+      </div>
+      <div id="lastConfigHint" class="muted" style="margin-top:6px; display:none">
+        Last config shown above—tweak any field or press <b>Play</b> to replay with the same setup.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between">
+        <h2>Practice</h2>
+        <div class="row">
+          <div class="pill good">Within limit: <b id="withinCount">0</b></div>
+          <div class="pill bad">Outside: <b id="outsideCount">0</b></div>
+        </div>
+      </div>
+
+      <div class="grid" style="place-items:center; margin-top: 6px; position:relative">
+        <div id="exprRow" class="row" style="gap:12px; align-items: baseline; margin-top: 4px"></div>
+        <div id="flashRow"></div>
+        <form id="answerForm" style="width:100%; max-width: 700px">
+          <input id="answerInput" class="input" type="text" placeholder="Type your answer and press Enter" disabled autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"/>
+          <button type="submit" style="display:none" aria-hidden="true">submit</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content: space-between; margin-bottom:8px">
+        <h2>Performance by Round</h2>
+        <div id="deltaStrip"></div>
+      </div>
+      <div id="noRounds" class="muted">No rounds yet. Press <b>Play</b> to start your first session.</div>
+      <div style="overflow-x:auto; display:none" id="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>When</th>
+              <th>Config</th>
+              <th>Qns</th>
+              <th>Avg Accuracy</th>
+              <th>Avg Time / calc</th>
+              <th>% Correct</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody id="roundsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="muted">
+      <ul>
+        <li><b>Enter</b> submits. <b>Esc</b> stops. <b>R</b> resets. <b>Space</b> replays with the same config.</li>
+        <li>Type digits, optional minus, a single decimal point, and <b>xN</b> for quick zeros (e.g., <b>12x3</b> → <b>12,000</b>).</li>
+      </ul>
+    </div>
+  </div>
+
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+
+  function fmtNumber(n){
+    if (!isFinite(n)) return String(n);
+    const abs = Math.abs(n);
+    const sign = n < 0 ? "-" : "";
+    if (Number.isInteger(abs)) return sign + abs.toLocaleString('en-US');
+    return sign + abs.toLocaleString('en-US', { maximumFractionDigits: 20 });
+  }
+  function fmtAnswer(n){
+    if (!isFinite(n)) return String(n);
+    if (Math.abs(n - Math.round(n)) < 1e-9){
+      return Math.round(n).toLocaleString('en-US');
+    }
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function addCommasToInt(intStr){
+    return intStr.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+
+  let keepTrailingDot = false;
+  let lastOp = null;
+  let lastKeyWasComma = false;
+
+  function sanitizeDisplay(raw){
+    if (lastKeyWasComma && raw.endsWith(",")){
+      raw = raw.slice(0, -1) + ".";
+      lastKeyWasComma = false;
+    } else {
+      raw = raw.replace(/,/g,"");
+    }
+
+    let macro = "";
+    const mPartial = raw.match(/(x\d{0,3})$/i);
+    if (mPartial){ macro = mPartial[1]; raw = raw.slice(0, -macro.length); }
+
+    const hasMinus = raw.indexOf("-") !== -1;
+    raw = raw.replace(/-/g,"");
+
+    const lastDotIdx = raw.lastIndexOf(".");
+    const hasDot = lastDotIdx !== -1;
+    const decimalsAfterDot = hasDot ? raw.slice(lastDotIdx+1) : "";
+    if (hasDot && decimalsAfterDot === "") keepTrailingDot = true;
+    if (!hasDot) keepTrailingDot = false;
+
+    let out = "";
+    let seenDot = false;
+    for (const ch of raw){
+      if (ch >= "0" && ch <= "9"){ out += ch; continue; }
+      if (ch === "." && !seenDot){ out += ch; seenDot = true; continue; }
+    }
+
+    const parts = out.split(".");
+    let intPart = parts[0] || "";
+    let decPart = parts.length > 1 ? parts.slice(1).join("") : "";
+    decPart = decPart.slice(0,2);
+
+    if (intPart !== "") intPart = addCommasToInt(intPart.replace(/^0+(?=\\d)/, ""));
+
+    let display = (hasMinus ? "-" : "") + (intPart || (seenDot ? "0" : ""));
+    if (seenDot){
+      if (decPart !== ""){
+        display += "." + decPart;
+        keepTrailingDot = false;
+      } else if (keepTrailingDot){
+        display += ".";
+      }
+    }
+
+    display += macro;
+    return display;
+  }
+
+  function parseForCompute(display){
+    let s = String(display).replace(/,/g,"").replace(/x\d{0,3}$/i, "");
+    if (s === "-" || s === "" || s === ".") return NaN;
+    if (s.endsWith(".")) s = s.slice(0,-1);
+    return Number(s);
+  }
+  function applyFullMacro(s){
+    const m = s.match(/^(.*)x(\d{1,3})$/i);
+    if (!m) return null;
+    const base = m[1];
+    const N = Math.min(100, Number(m[2]));
+    const num = parseForCompute(base);
+    if (!isFinite(num)) return null;
+    const scaled = num * Math.pow(10, N);
+    const parts = String(scaled).split(".");
+    const intPart = addCommasToInt(parts[0]);
+    const dec = parts[1] ? "." + parts[1].slice(0,2) : "";
+    return intPart + dec;
+  }
+
+  const DEFAULT = {
+    ops: { add:true, sub:true, mul:true, div:false, percent:false },
+    difficulty: "simple",
+    errorPct: 5,
+    useTimer: true,
+    timerSecs: 180,
+  };
+  const MAX_DIGITS = { simple:3, medium:6, hard:10 };
+
+  let config = loadLS("cm_cfg_offline", DEFAULT);
+  let running = false;
+  let remaining = config.useTimer ? config.timerSecs : 0;
+  let totalRoundSecs = config.timerSecs;
+  let problem = { a:0, b:0, op:"+", isPercent:false };
+  let within = 0;
+  let outside = 0;
+  let attempts = [];
+  let rounds = loadLS("cm_rounds_offline", []);
+  let timerId = null;
+  let startedAt = 0;
+  let lastAttemptTs = 0;
+
+  const settingsCard = $("settingsCard");
+  const progressBG = $("progressBG");
+  const settingsContent = $("settingsContent");
+  const settingsFields = $("settingsFields");
+  const opsRow = $("opsRow");
+  const diffRow = $("diffRow");
+  const errorNum = $("errorNum");
+  const useTimer = $("useTimer");
+  const timerSecs = $("timerSecs");
+  const timerOverlay = $("timerOverlay");
+  const bigTime = $("bigTime");
+
+  const playBtn = $("playBtn");
+  const stopBtn = $("stopBtn");
+  const resetBtn = $("resetBtn");
+
+  const exprRow = $("exprRow");
+  const withinCount = $("withinCount");
+  const outsideCount = $("outsideCount");
+  const answerForm = $("answerForm");
+  const answerInput = $("answerInput");
+  const flashRow = $("flashRow");
+
+  const noRounds = $("noRounds");
+  const tableWrap = $("tableWrap");
+  const roundsBody = $("roundsBody");
+  const deltaStrip = $("deltaStrip");
+  const lastConfigHint = $("lastConfigHint");
+
+  function chip(label, active){
+    const el = document.createElement("span");
+    el.className = "chip" + (active ? " active" : "");
+    el.textContent = label;
+    return el;
+  }
+
+  function renderOps(){
+    opsRow.innerHTML = "";
+    const ops = [
+      {key:"add", label:"+"},
+      {key:"sub", label:"−"},
+      {key:"mul", label:"×"},
+      {key:"div", label:"÷"},
+      {key:"percent", label:"%"},
+    ];
+    ops.forEach(o => {
+      const c = chip(o.label, !!config.ops[o.key]);
+      c.addEventListener("click", () => {
+        if (running) return;
+        config.ops[o.key] = !config.ops[o.key];
+        saveLS("cm_cfg_offline", config);
+        renderOps();
+      });
+      opsRow.appendChild(c);
+    });
+  }
+
+  function renderDiff(){
+    diffRow.innerHTML = "";
+    const diffs = [
+      {k:"simple", t:"Simple (≤3 digits)"},
+      {k:"medium", t:"Medium (≤6 digits)"},
+      {k:"hard", t:"Hard (≤10 digits)"},
+    ];
+    diffs.forEach(d => {
+      const c = chip(d.t, config.difficulty === d.k);
+      c.addEventListener("click", () => {
+        if (running) return;
+        config.difficulty = d.k;
+        saveLS("cm_cfg_offline", config);
+        renderDiff();
+      });
+      diffRow.appendChild(c);
+    });
+  }
+
+  function setSettingsEnabled(enabled){
+    if (enabled){
+      settingsFields.classList.remove("disabledGroup");
+    } else {
+      settingsFields.classList.add("disabledGroup");
+    }
+  }
+
+  function syncControls(){
+    errorNum.value = config.errorPct;
+    useTimer.checked = !!config.useTimer;
+    timerSecs.value = config.timerSecs;
+    document.querySelectorAll('[data-timer]').forEach(el => {
+      el.classList.toggle('active', Number(el.getAttribute('data-timer')) === Number(config.timerSecs));
+    });
+    document.querySelectorAll('[data-err]').forEach(el => {
+      el.classList.toggle('active', Number(el.getAttribute('data-err')) === Number(config.errorPct));
+    });
+    lastConfigHint.style.display = (!running && rounds.length>0) ? "block" : "none";
+    setSettingsEnabled(!running);
+  }
+
+  function randIntWithDigitsUpTo(maxDigits){
+    const k = 1 + Math.floor(Math.random()*maxDigits);
+    const min = Math.pow(10, k-1);
+    const max = Math.pow(10, k) - 1;
+    return Math.floor(Math.random()*(max - min + 1)) + min;
+  }
+
+  function nextOp(){
+    const enabled = [];
+    if (config.ops.add) enabled.push("+");
+    if (config.ops.sub) enabled.push("-");
+    if (config.ops.mul) enabled.push("*");
+    if (config.ops.div) enabled.push("/");
+    if (config.ops.percent) enabled.push("%");
+    if (enabled.length === 0) return "+";
+    if (enabled.length === 1) return enabled[0];
+    const alt = enabled.filter(o => o !== lastOp);
+    const pick = alt.length ? alt[Math.floor(Math.random()*alt.length)] : enabled[Math.floor(Math.random()*enabled.length)];
+    return pick;
+  }
+  function compute(a,b,op){
+    switch(op){
+      case "+": return a+b;
+      case "-": return a-b;
+      case "*": return a*b;
+      case "/": return b===0 ? Infinity : a/b;
+      case "%": return (a/100)*b;
+      default: return NaN;
+    }
+  }
+  function genOperand(maxD, minVal){
+    let v = randIntWithDigitsUpTo(maxD);
+    const hardStop = 500; let tries = 0;
+    while (v < minVal && tries < hardStop){
+      v = randIntWithDigitsUpTo(maxD);
+      tries++;
+    }
+    if (v < minVal) v = minVal;
+    return v;
+  }
+  function genProblem(){
+    const maxD = MAX_DIGITS[config.difficulty] || 3;
+    const op = nextOp();
+    lastOp = op;
+    let a,b,isPercent=false;
+    if (op === "%"){
+      a = Math.floor(Math.random()*(98-2+1)) + 2;
+      b = genOperand(maxD, 65);
+      isPercent = true;
+    } else if (op === "+"){
+      a = genOperand(maxD, 65);
+      b = genOperand(maxD, 65);
+    } else if (op === "-"){
+      a = genOperand(maxD, 65);
+      b = genOperand(maxD, 65);
+    } else if (op === "*"){
+      a = genOperand(maxD, 3);
+      b = genOperand(maxD, 3);
+    } else if (op === "/"){
+      a = genOperand(maxD, 3);
+      b = genOperand(maxD, 3);
+      if (b === 1) b = 2;
+      b = Math.min(b, Math.max(1, Math.abs(a)));
+      if (b === 0) b = 2;
+    } else {
+      a = randIntWithDigitsUpTo(maxD);
+      b = randIntWithDigitsUpTo(maxD);
+    }
+    return { a, b, op, isPercent };
+  }
+
+  function colorForPct(p){
+    function lerp(a,b,t){ return a + (b-a)*t; }
+    let h;
+    if (p > 0.5){          // 50..100: yellow(55) -> green(120)
+      const t = (p - 0.5)/0.5;
+      h = lerp(55,120,t);
+    } else if (p > 0.25){  // 25..50: orange(30) -> yellow(55)
+      const t = (p - 0.25)/0.25;
+      h = lerp(30,55,t);
+    } else if (p > 0.10){  // 10..25: red(0) -> orange(30)
+      const t = (p - 0.10)/0.15;
+      h = lerp(0,30,t);
+    } else {               // 0..10: red
+      h = 0;
+    }
+    const s = 90; const l = 40;
+    return `hsl(${Math.max(0,Math.min(120,h))}deg, ${s}%, ${l}%)`;
+  }
+
+  function updateProgressBG(){
+    if (!(running && config.useTimer)) {
+      progressBG.style.width = "0%";
+      progressBG.style.backgroundColor = "transparent";
+      return;
+    }
+    const pct = totalRoundSecs > 0 ? (remaining/totalRoundSecs) : 0;
+    progressBG.style.width = (100 - Math.max(0, Math.min(100, pct*100))) + "%"; // fill from left as time elapses
+    progressBG.style.backgroundColor = colorForPct(pct);
+  }
+
+  function startRound(){
+    within=0; outside=0; attempts=[];
+    problem = genProblem();
+    running = true;
+    setSettingsEnabled(false);
+    settingsContent.classList.add("dim");
+    if (config.useTimer){
+      timerOverlay.classList.add("show");
+    } else {
+      timerOverlay.classList.remove("show");
+    }
+    startedAt = performance.now();
+    lastAttemptTs = startedAt;
+    keepTrailingDot = false;
+    remaining = config.useTimer ? Number(config.timerSecs) : 0;
+    totalRoundSecs = remaining;
+    renderAll();
+    answerInput.disabled = false;
+    answerInput.value = "";
+    answerInput.focus();
+    if (config.useTimer){
+      if (timerId) clearInterval(timerId);
+      timerId = setInterval(()=>{
+        if (!running) { clearInterval(timerId); return; }
+        remaining -= 1;
+        if (remaining <= 0){
+          remaining = 0;
+          stopRound();
+        } else {
+          renderTimer();
+        }
+      }, 1000);
+      renderTimer();
+    } else {
+      renderTimer();
+    }
+  }
+
+  function stopRound(){
+    if (!running) return;
+    running = false;
+    setSettingsEnabled(true);
+    settingsContent.classList.remove("dim");
+    timerOverlay.classList.remove("show");
+    if (timerId) { clearInterval(timerId); timerId = null; }
+    const durMs = performance.now() - startedAt;
+    if (attempts.length > 0){
+      const avgErr = attempts.reduce((s,a)=>s+a.errPct,0)/attempts.length;
+      const avgMs = attempts.reduce((s,a)=>s+a.ms,0)/attempts.length;
+      const pctCorrect = attempts.filter(a=>a.errPct <= config.errorPct).length / attempts.length * 100;
+      const roundSummary = {
+        ts: Date.now(),
+        configSnapshot: JSON.parse(JSON.stringify(config)),
+        questions: attempts.length,
+        avgAccuracyPct: Math.max(0, 100-avgErr),
+        avgTimeSec: (avgMs/1000),
+        pctCorrect: pctCorrect,
+        durationSec: (durMs/1000),
+      };
+      rounds.unshift(roundSummary);
+      rounds = rounds.slice(0, 50);
+      saveLS("cm_rounds_offline", rounds);
+    }
+    renderTimer();
+    playBtn.disabled = false;
+    stopBtn.disabled = true;
+    renderAll();
+    answerInput.disabled = true;
+    answerInput.value = "";
+  }
+
+  function renderTimer(){
+    if (running && config.useTimer){
+      const t = Math.max(0, Math.floor(remaining));
+      const m = Math.floor(t/60);
+      const s = Math.floor(t%60);
+      bigTime.textContent = m + ":" + String(s).padStart(2, "0");
+    }
+    updateProgressBG();
+  }
+
+  function addFlashChip(text, kind){
+    const span = document.createElement("span");
+    span.className = "flashChip" + (kind ? (" " + kind) : "");
+    span.innerHTML = text;
+    flashRow.appendChild(span);
+    const remove = () => { if (span && span.parentNode) span.parentNode.removeChild(span); };
+    span.addEventListener("animationend", remove);
+    setTimeout(remove, 1700);
+  }
+
+  function showAnswerChips(userText, actualNumber, withinLimit){
+    const youHTML = `<b class="lab">You</b><span class="val">${userText}</span>`;
+    const ansHTML = `<b class="lab">Ans</b><span class="val">${fmtAnswer(actualNumber)}</span>`;
+    addFlashChip(youHTML, withinLimit ? "good" : "bad");
+    addFlashChip(ansHTML, "");
+  }
+
+  function flashInputGoodBad(correct){
+    const answerInput = $("answerInput");
+    answerInput.classList.remove("flash-good","flash-bad");
+    void answerInput.offsetWidth;
+    answerInput.classList.add(correct ? "flash-good" : "flash-bad");
+    setTimeout(()=>{
+      answerInput.classList.remove("flash-good","flash-bad");
+    }, 250);
+  }
+
+  function submitAnswer(){
+    if (!running) return;
+    let displayBefore = answerInput.value;
+    const expanded = applyFullMacro(displayBefore);
+    if (expanded !== null){
+      displayBefore = expanded;
+      answerInput.value = expanded;
+    }
+    const guess = parseForCompute(answerInput.value);
+    const actual = compute(problem.a, problem.b, problem.op);
+    const denom = Math.abs(actual) < 1e-9 ? 1 : Math.abs(actual);
+    const err = Math.abs(guess - actual) / denom * 100;
+    const withinLimit = err <= config.errorPct;
+
+    showAnswerChips(displayBefore, actual, withinLimit);
+    flashInputGoodBad(withinLimit);
+
+    const now = performance.now();
+    const ms = Math.max(0, now - lastAttemptTs);
+    lastAttemptTs = now;
+
+    attempts.push({ actual, guess, errPct: err, ms });
+    if (withinLimit) within += 1; else outside += 1;
+
+    problem = genProblem();
+    keepTrailingDot = false;
+    answerInput.value = "";
+    renderPractice();
+    answerInput.focus();
+  }
+
+  // === Utility & wiring ===
+  function renderPractice(){
+    exprRow.innerHTML = "";
+    if (problem.op === "%"){
+      const span = document.createElement("span");
+      span.className = "big-num";
+      span.textContent = `${fmtNumber(problem.a)}% of ${fmtNumber(problem.b)}`;
+      exprRow.appendChild(span);
+    } else {
+      const a = document.createElement("span");
+      a.className = "big-num";
+      a.textContent = fmtNumber(problem.a);
+      const op = document.createElement("span");
+      op.className = "big-op";
+      op.textContent = (problem.op === "*") ? "×" : (problem.op === "/") ? "÷" : problem.op;
+      const b = document.createElement("span");
+      b.className = "big-num";
+      b.textContent = fmtNumber(problem.b);
+      exprRow.appendChild(a); exprRow.appendChild(op); exprRow.appendChild(b);
+    }
+    withinCount.textContent = String(within);
+    outsideCount.textContent = String(outside);
+    renderTimer();
+  }
+
+  function renderRounds(){
+    if (rounds.length === 0){
+      noRounds.style.display = "block";
+      tableWrap.style.display = "none";
+      deltaStrip.textContent = "";
+      return;
+    }
+    noRounds.style.display = "none";
+    tableWrap.style.display = "block";
+    roundsBody.innerHTML = "";
+    rounds.forEach((r, idx) => {
+      const tr = document.createElement("tr");
+      const cfgOps = Object.entries(r.configSnapshot.ops).filter(([,v])=>v).map(([k])=>k).join(" ");
+      const acc = Math.round(r.avgAccuracyPct);
+      const time = (Math.round(r.avgTimeSec * 100) / 100).toFixed(2);
+      const corr = Math.round(r.pctCorrect);
+      const dur = Math.round(r.durationSec);
+      tr.innerHTML = `
+        <td>${rounds.length - idx}</td>
+        <td>${new Date(r.ts).toLocaleString()}</td>
+        <td>${r.configSnapshot.difficulty}, ops: ${cfgOps}, err≤${r.configSnapshot.errorPct}%, ${r.configSnapshot.useTimer ? `timer ${r.configSnapshot.timerSecs}s` : "no timer"}</td>
+        <td>${r.questions}</td>
+        <td>${acc}%</td>
+        <td>${time}s</td>
+        <td>${corr}%</td>
+        <td>${dur}s</td>
+      `;
+      roundsBody.appendChild(tr);
+    });
+    deltaStrip.innerHTML = "";
+    if (rounds.length >= 2){
+      const a = rounds[0], b = rounds[1];
+      const dx = (x) => Math.round((a[x]-b[x])*100)/100;
+      const dAcc = dx("avgAccuracyPct");
+      const dTime = dx("avgTimeSec");
+      const dCorr = dx("pctCorrect");
+
+      const mk = (key, val, betterIfHigher=true, unit="") => {
+        const up = val > 0;
+        const down = val < 0;
+        let cls = "neutral", arrow = "•";
+        if (val !== 0){
+          const good = betterIfHigher ? up : down;
+          cls = good ? "up" : "down";
+          arrow = good ? "▲" : "▼";
+        }
+        const span = document.createElement("span");
+        span.className = `delta ${cls}`;
+        span.innerHTML = `<span class="k">${key}</span> <span class="arrow">${arrow}</span> <b>${val>0?"+":""}${val}${unit}</b>`;
+        return span;
+      };
+      deltaStrip.appendChild(mk("Accuracy", dAcc, true, "%"));
+      deltaStrip.appendChild(mk("Avg Time", dTime, false, "s"));
+      deltaStrip.appendChild(mk("% Correct", dCorr, true, "%"));
+    }
+  }
+
+  function renderAll(){ renderOps(); renderDiff(); syncControls(); renderPractice(); renderRounds(); }
+  function saveLS(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  function loadLS(k, fb){ try{ const raw=localStorage.getItem(k); return raw?JSON.parse(raw):fb; } catch(e){ return fb; } }
+
+  // Controls & events
+  errorNum.addEventListener("input", (e)=>{ if (running) return; let v=Number(e.target.value); if(!Number.isFinite(v)) v=5; v=Math.max(0,Math.min(30,Math.floor(v))); config.errorPct=v; saveLS("cm_cfg_offline",config); syncControls(); });
+  document.querySelectorAll('[data-err]').forEach(el => {
+    el.addEventListener('click', ()=>{
+      if (running) return;
+      const v = Number(el.getAttribute('data-err'));
+      config.errorPct = v; saveLS("cm_cfg_offline", config); syncControls();
+    });
+  });
+  useTimer.addEventListener("change", (e)=>{ if (running) return; config.useTimer=!!e.target.checked; saveLS("cm_cfg_offline",config); renderTimer(); });
+  timerSecs.addEventListener("input", (e)=>{ if (running) return; let v=Number(e.target.value); if(!Number.isFinite(v)) v=60; v=Math.max(10,Math.floor(v)); config.timerSecs=v; saveLS("cm_cfg_offline",config); syncControls(); });
+  document.querySelectorAll('[data-timer]').forEach(el => {
+    el.addEventListener('click', ()=>{
+      if (running) return;
+      const v = Number(el.getAttribute('data-timer'));
+      config.timerSecs = v;
+      config.useTimer = true;
+      saveLS("cm_cfg_offline", config);
+      syncControls();
+    });
+  });
+
+  $("playBtn").addEventListener("click", ()=>{ $("playBtn").disabled=true; $("stopBtn").disabled=false; startRound(); });
+  $("stopBtn").addEventListener("click", ()=>{ $("playBtn").disabled=false; $("stopBtn").disabled=true; stopRound(); });
+  $("resetBtn").addEventListener("click", ()=>{
+    try { localStorage.removeItem("cm_cfg_offline"); localStorage.removeItem("cm_rounds_offline"); } catch{}
+    config = JSON.parse(JSON.stringify(DEFAULT));
+    rounds = [];
+    within=0; outside=0;
+    if (timerId){ clearInterval(timerId); timerId=null; }
+    running=false;
+    settingsContent.classList.remove("dim");
+    timerOverlay.classList.remove("show");
+    renderAll();
+    answerInput.disabled=true; answerInput.value="";
+    renderTimer();
+  });
+
+  // Keyboard + answer input
+  answerForm.addEventListener("submit", (e)=>{ e.preventDefault(); submitAnswer(); });
+  window.addEventListener("keydown", (e)=>{
+    const key = e.key;
+    if (key === "Enter" && running && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey){
+      e.preventDefault(); submitAnswer(); return;
+    }
+    if (key === "Escape"){
+      e.preventDefault(); stopRound(); return;
+    }
+    if ((key === "r" || key === "R") && !e.metaKey && !e.ctrlKey && !e.altKey){
+      e.preventDefault();
+      try { localStorage.removeItem("cm_cfg_offline"); localStorage.removeItem("cm_rounds_offline"); } catch{}
+      config = JSON.parse(JSON.stringify(DEFAULT));
+      rounds = []; within=0; outside=0;
+      if (timerId){ clearInterval(timerId); timerId=null; }
+      running=false;
+      settingsContent.classList.remove("dim");
+      timerOverlay.classList.remove("show");
+      renderAll(); answerInput.disabled=true; answerInput.value="";
+      renderTimer();
+      return;
+    }
+    if (key === " " && !e.metaKey && !e.ctrlKey && !e.altKey){
+      e.preventDefault();
+      if (running){ stopRound(); }
+      playBtn.disabled = true; stopBtn.disabled = false; startRound();
+      return;
+    }
+    if (key === ","){ lastKeyWasComma = true; } else { lastKeyWasComma = false; }
+  });
+  answerInput.addEventListener("beforeinput", (e)=>{
+    if (e.data === ",") { lastKeyWasComma = true; }
+  });
+  answerInput.addEventListener("input", (e)=>{
+    const before = e.target.value;
+    const sanitized = sanitizeDisplay(before);
+    if (sanitized !== before){
+      e.target.value = sanitized;
+    }
+    e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+  });
+
+  renderAll();
+  renderTimer();
+})();
+</script>
+</body>
+</html>
